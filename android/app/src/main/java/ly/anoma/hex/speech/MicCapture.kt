@@ -288,6 +288,10 @@ internal class MicCapture(
             next.spent?.let {
                 val times = durations(next, it, if (next.text != null) System.nanoTime() else 0L)
                 lastDictation.value = times
+                // Settings › Speech model's small line: only the last dictation's model and decode time, no audio or words.
+                if (next.text != null) try {
+                    SpeechPreferences(context).recordLastDictation(dictationModel(it.ran), times.decodeEndedMs - times.decodeStartedMs)
+                } catch (_: Exception) {}
                 // Labs › Pick the English model for this phone: numbers only, and never at a dictation's cost.
                 try { recognizer.timed(times, next.options) } catch (_: Exception) {}
             }
