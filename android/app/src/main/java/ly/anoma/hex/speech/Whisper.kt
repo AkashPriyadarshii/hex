@@ -383,8 +383,8 @@ internal object SpeechModel {
         } catch (_: Exception) {
             return Unready.LoadFailed
         }
-        opened++
         if (loaded == 0L) return Unready.LoadFailed
+        opened++
         tinyHandle = loaded
         loadedTiny = target.model
         tinyUsed = true

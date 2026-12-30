@@ -109,7 +109,8 @@ find_program(CARGO_EXECUTABLE NAMES cargo HINTS "$ENV{HOME}/.cargo/bin" "$ENV{CA
 set(TINYASR_WORK "${CMAKE_CURRENT_BINARY_DIR}/tinyasr-work")
 set(TINYASR_LIB "${TINYASR_WORK}/target/${TINYASR_RUST_TARGET}/release/libtinyasr.a")
 file(GLOB_RECURSE TINYASR_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_LIST_DIR}/tinyasr/src/*.rs"
-    "${CMAKE_CURRENT_LIST_DIR}/tinyasr/Cargo.toml")
+    "${CMAKE_CURRENT_LIST_DIR}/tinyasr/Cargo.toml"
+    "${CMAKE_CURRENT_LIST_DIR}/tinyasr/Cargo.lock")
 add_custom_command(
     OUTPUT "${TINYASR_LIB}"
     COMMAND ${CMAKE_COMMAND} -E rm -rf "${TINYASR_WORK}/src"

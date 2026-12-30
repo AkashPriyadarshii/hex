@@ -1135,7 +1135,7 @@ internal class KeyboardEngine(
             // Drop the letter before the editor does: an editor in Hex's own process reports the new
             // selection during the delete call, and that report must find the word already shorter.
             if (track) { w!!.pop(); if (expectedCaret >= 0) recordExpectedCaret(expectedCaret - 1) }
-            if (!(if (cluster >= 1) deleteBeforeTarget(cluster) else deleteBeforeTarget(1, codePoints = true))) {
+            if (cluster == 0 || !deleteBeforeTarget(cluster)) {
                 target.sendKey(KeyEvent.KEYCODE_DEL)
             }
             if (!track) resetTyping()
@@ -1261,7 +1261,7 @@ internal class KeyboardEngine(
         // The dictation before is judged against the field as it is now, never the one this call is about to add.
         tracker.settle()
         if (result.isNotEmpty() && commitToTarget(result)) {
-            adaptive?.forget(); resetTyping(); clearSpaces(); swiped = null
+            adaptive?.forget(); resetTyping(); clearSpaces(); forgetSwipe()
             continuation.record(if (signature) result else null)
             if (!secure) offerUndo(Dictated(result, target.after(16).orEmpty()))
             val words = DictationText.words(result).size

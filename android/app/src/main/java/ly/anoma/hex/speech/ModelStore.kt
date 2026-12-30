@@ -256,7 +256,8 @@ internal class ModelStore private constructor(private val name: String, private 
     /** Returns false, after deleting the partial file, when the finished file fails the checksum. */
     private fun transfer(app: Context, part: File, mine: Int): Boolean {
         owned(mine) { if (part.length() > downloadSize) part.delete() }
-        if (app.noBackupFilesDir.usableSpace <= downloadSize - part.length() + 8_000_000) throw Failure(Problem.Space)
+        val required = downloadSize - part.length() + (if (unpacked) installedSize else 0L) + 8_000_000
+        if (app.noBackupFilesDir.usableSpace <= required) throw Failure(Problem.Space)
         val digest = MessageDigest.getInstance("SHA-256")
         var total = part.length()
         if (total > 0) part.inputStream().use { input -> pump(input) { buffer, count -> digest.update(buffer, 0, count) } }
