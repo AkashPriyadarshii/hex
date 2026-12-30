@@ -111,12 +111,16 @@ set(TINYASR_LIB "${TINYASR_WORK}/target/${TINYASR_RUST_TARGET}/release/libtinyas
 file(GLOB_RECURSE TINYASR_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_LIST_DIR}/tinyasr/src/*.rs"
     "${CMAKE_CURRENT_LIST_DIR}/tinyasr/Cargo.toml"
     "${CMAKE_CURRENT_LIST_DIR}/tinyasr/Cargo.lock")
+set(TINYASR_CARGO_JOBS "$ENV{CARGO_BUILD_JOBS}")
+if(NOT TINYASR_CARGO_JOBS)
+    set(TINYASR_CARGO_JOBS "2")
+endif()
 add_custom_command(
     OUTPUT "${TINYASR_LIB}"
     COMMAND ${CMAKE_COMMAND} -E rm -rf "${TINYASR_WORK}/src"
     COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_LIST_DIR}/tinyasr" "${TINYASR_WORK}/src"
     COMMAND ${CMAKE_COMMAND} -E env ${TINYASR_RUST_CC_ENV} ${TINYASR_RUST_AR_ENV} ${TINYASR_RUST_LINKER_ENV}
-        CARGO_BUILD_JOBS=2 "${CARGO_EXECUTABLE}" build --release --offline --features c-api
+        "CARGO_BUILD_JOBS=${TINYASR_CARGO_JOBS}" "${CARGO_EXECUTABLE}" build --release --offline --features c-api
         --target "${TINYASR_RUST_TARGET}" --target-dir "${TINYASR_WORK}/target"
         --manifest-path "${TINYASR_WORK}/src/Cargo.toml"
     DEPENDS ${TINYASR_SOURCES}

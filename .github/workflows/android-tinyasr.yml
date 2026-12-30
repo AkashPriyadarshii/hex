@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - android-tinyasr
+    paths:
+      - "android/**"
+      - ".github/workflows/android-tinyasr.yml"
   workflow_dispatch:
 
 permissions:
@@ -22,7 +25,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "21"
@@ -40,16 +43,27 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Cache native build (.cxx) and bundled Whisper tiny model
+        uses: actions/cache@v4
+        with:
+          path: |
+            android/app/.cxx
+            android/app/build/generated/whisper/assets
+          key: android-native-arm64-${{ hashFiles('android/app/src/main/cpp/CMakeLists.txt', 'android/app/src/main/cpp/*.cpp', 'android/app/src/main/cpp/*.patch', 'android/app/src/main/cpp/tinyasr/Cargo.toml', 'android/app/src/main/cpp/tinyasr/Cargo.lock', 'android/app/src/main/cpp/tinyasr/src/**/*.rs', 'android/app/build.gradle.kts') }}
+          restore-keys: |
+            android-native-arm64-
+
       - name: Run unit tests and build arm64 debug APK
         working-directory: android
         env:
           ANDROID_HOME: ${{ env.ANDROID_SDK_ROOT }}
           ANDROID_NDK_HOME: ${{ env.ANDROID_SDK_ROOT }}/ndk/27.2.12479018
+          CARGO_BUILD_JOBS: "4"
         run: |
           ./gradlew :app:testDebugUnitTest :app:assembleDebug \
+            --build-cache --parallel --no-daemon \
             -Dorg.gradle.jvmargs="-Xmx4g -Dfile.encoding=UTF-8" \
-            -Dorg.jetbrains.kotlin.daemon.jvmargs="-Xmx2g" \
-            --no-daemon
+            -Dorg.jetbrains.kotlin.daemon.jvmargs="-Xmx2g"
 
       - name: Verify arm64-v8a ABI and 16 KB ELF alignment
         run: |
