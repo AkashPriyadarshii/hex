@@ -107,11 +107,12 @@ internal object TinyAsrModels {
 
     /** Deletes a language model; shared support files go too once no language model is installed or downloading. */
     fun delete(context: Context, model: TinyAsrModel) {
+        SpeechModel.unloadTiny(model)
         store(model).delete(context)
         val active = TinyAsrModel.entries.any {
             val s = store(it)
             s.installed(context) != null || s.downloading || s.state.value == ModelStore.State.WaitingForWifi
         }
-        if (!active) { vad.delete(context); lid.delete(context) }
+        if (!active) { SpeechModel.unloadTiny(); vad.delete(context); lid.delete(context) }
     }
 }

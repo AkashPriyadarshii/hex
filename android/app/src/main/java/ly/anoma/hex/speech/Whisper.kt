@@ -214,7 +214,10 @@ internal object SpeechModel {
                 TinyAsr.decode(tinyHandle, target.modelCode, pcm, count, 4, context, job)
             } catch (_: UnsatisfiedLinkError) { return TinyResult.Unavailable(Unready.LoadFailed) }
             catch (_: Exception) { null }
-            if (bytes == null) return TinyResult.Failed
+            if (bytes == null) {
+                if (abandoned != job) Log.w("HexSpeech", "TinyASR decode returned null for ${target.modelCode}")
+                return TinyResult.Failed
+            }
             if (abandoned == job) return TinyResult.Failed
             tinyChoice = choice
             return TinyResult.Text(bytes.decodeToString().trim())
@@ -378,17 +381,26 @@ internal object SpeechModel {
         unload(); freeEnglish(); freeTiny()
         val loaded = try {
             TinyAsr.load(modelFile.absolutePath, vadFile.absolutePath, threads)
-        } catch (_: UnsatisfiedLinkError) {
+        } catch (e: UnsatisfiedLinkError) {
+            Log.w("HexSpeech", "TinyASR native load link error: ${e.message}")
             return Unready.LoadFailed
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w("HexSpeech", "TinyASR load exception: ${e.javaClass.simpleName}")
             return Unready.LoadFailed
         }
-        if (loaded == 0L) return Unready.LoadFailed
+        if (loaded == 0L) {
+            Log.w("HexSpeech", "TinyASR load failed for ${target.model.file}: ${runCatching { TinyAsr.error() }.getOrNull()}")
+            return Unready.LoadFailed
+        }
         opened++
         tinyHandle = loaded
         loadedTiny = target.model
         tinyUsed = true
         return null
+    }
+
+    @Synchronized fun unloadTiny(model: TinyAsrModel? = null) {
+        if (model == null || loadedTiny == model) freeTiny()
     }
 
     private fun freeTiny() {

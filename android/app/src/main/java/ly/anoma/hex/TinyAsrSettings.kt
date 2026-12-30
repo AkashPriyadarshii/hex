@@ -91,9 +91,9 @@ private fun tinyAsrProblem(problem: ModelStore.Problem) = when (problem) {
                     TinyRowState.Available -> Entry(label, note = stringResource(R.string.tiny_asr_size, size),
                         value = stringResource(R.string.model_download), action = {
                             stores.forEach { store -> store.download(context) }
-                        })
+                        }, titleLines = 2)
                     is TinyRowState.Loading -> Entry(label,
-                        note = stringResource(R.string.tiny_asr_loading, size, row.percent))
+                        note = stringResource(R.string.tiny_asr_loading, size, row.percent), titleLines = 2)
                     TinyRowState.WaitingForWifi -> Entry(label,
                         note = stringResource(R.string.tiny_asr_waiting_wifi, size),
                         value = stringResource(R.string.model_use_mobile_data), action = {
@@ -105,12 +105,12 @@ private fun tinyAsrProblem(problem: ModelStore.Problem) = when (problem) {
                         note = stringResource(tinyAsrProblem(row.problem)),
                         value = stringResource(R.string.model_try_again), action = {
                             stores.forEach { store -> if (store.state.value != ModelStore.State.Ready) store.download(context) }
-                        })
+                        }, titleLines = 2)
                     TinyRowState.Ready -> Entry(label,
                         note = stringResource(R.string.tiny_asr_ready, size),
                         value = stringResource(R.string.fast_english_delete), action = {
                             TinyAsrModels.delete(context, model)
-                        })
+                        }, titleLines = 2)
                 }
             }
         }
