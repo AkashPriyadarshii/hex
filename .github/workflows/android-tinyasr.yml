@@ -64,14 +64,7 @@ jobs:
           test -x "$READELF"
           for so in "$TMPDIR"/lib/arm64-v8a/*.so; do
             echo "Checking ELF LOAD alignment: $(basename "$so")"
-            "$READELF" -lW "$so" | python3 -c '
-import sys
-loads = [line.split()[-1] for line in sys.stdin if line.strip().startswith("LOAD")]
-assert loads, "no LOAD segments"
-for align in loads:
-    val = int(align, 16)
-    assert val >= 16384 and (val & (val - 1)) == 0, f"bad LOAD alignment: {align}"
-'
+            "$READELF" -lW "$so" | python3 -c 'import sys; loads=[l.split()[-1] for l in sys.stdin if l.strip().startswith("LOAD")]; assert loads, "no LOAD segments"; bad=[a for a in loads if (int(a,16)<16384 or (int(a,16)&(int(a,16)-1))!=0)]; assert not bad, f"bad LOAD alignment: {bad}"'
           done
           ls -lh "$APK"
 
