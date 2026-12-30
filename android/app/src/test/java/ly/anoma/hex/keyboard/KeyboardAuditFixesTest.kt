@@ -474,4 +474,63 @@ class KeyboardAuditFixesTest {
         field.started("app.chat", sameField = false)
         assertFalse(field.takes(id, connected = true, secure = false))
     }
+
+    @Test fun backspaceAfterInsertDictationDeletesOneCharAndAvoidsCodePointNoOp() {
+        val noOpCodePointEditor = object : KeyboardTextTarget {
+            val text = StringBuilder()
+            var cursor = 0
+            override val connected = true
+            override fun before(length: Int): String = text.substring(0, cursor).takeLast(length)
+            override fun after(length: Int): String = text.substring(cursor, minOf(text.length, cursor + length))
+            override fun selected(): String = ""
+            override fun capsMode(mask: Int): Int = 0
+            override fun commit(value: String): Boolean {
+                text.replace(cursor, cursor, value)
+                cursor += value.length
+                return true
+            }
+            override fun deleteBefore(length: Int): Boolean {
+                val lo = (cursor - length).coerceAtLeast(0)
+                text.delete(lo, cursor)
+                cursor = lo
+                return true
+            }
+            // Simulates editors/WebViews that return true without deleting for deleteSurroundingTextInCodePoints.
+            override fun deleteCodePointsBefore(count: Int): Boolean = true
+            override fun beginBatch() {}
+            override fun endBatch() {}
+            override fun setSelection(start: Int, end: Int): Boolean {
+                cursor = start.coerceIn(0, text.length)
+                return true
+            }
+            override fun performEditorAction(id: Int) = true
+            override fun defaultEditorAction() = true
+            override fun sendKey(code: Int) {}
+        }
+        val prefs = TypingPreferences(MemoryPrefs())
+        val engine = KeyboardEngine(
+            target = noOpCodePointEditor,
+            feedback = prefs,
+            layoutLanguage = { Spoken.English },
+            typingLanguage = { Spoken.English.layoutCode },
+            loadDecoder = { SpatialDecoder(model(it)) },
+            clock = { 1_000L },
+            main = null,
+            adaptiveTouch = { null },
+        ).also {
+            it.surface = RecordingSurface()
+            val info = EditorInfo().apply {
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT
+                initialSelStart = 0
+                initialSelEnd = 0
+            }
+            it.startInput(info)
+            it.configureTyping()
+        }
+        assertNotNull(engine.beginSwipe())
+        engine.endSwipe(listOf("hello"))
+        engine.insertDictation("world", "en")
+        engine.delete()
+        assertEquals("hello worl", noOpCodePointEditor.text.toString())
+    }
 }
