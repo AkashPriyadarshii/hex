@@ -69,10 +69,12 @@ private enum class Page(val title: Int) {
     Feedback(R.string.feedback_send_feedback), Diagnostics(R.string.diagnostics),
     Replacements(R.string.words_replacements), WordsFile(R.string.words_file), KeyColors(R.string.key_color),
     HoldDelays(R.string.hold_delay), Holds(R.string.hold_space), Sounds(R.string.dictation_sound),
-    HardwareShortcuts(R.string.hardware_shortcut);
+    HardwareShortcuts(R.string.hardware_shortcut), SpeechModel(R.string.settings_speech_model),
+    TinyAsrModels(R.string.tiny_asr_models);
     val parent get() = when (this) {
         Diagnostics, KeyColors, HoldDelays, Holds, Sounds, HardwareShortcuts -> Labs
-        Language, Styles, Replacements, WordsFile -> Dictation
+        Language, Styles, Replacements, WordsFile, SpeechModel -> Dictation
+        TinyAsrModels -> SpeechModel
         Layout, Height -> Keyboard
         Policy, Licences -> Privacy
         Licence -> Licences
@@ -189,6 +191,8 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
     val signature = remember(revision) { speech.signature }
     val signatureSameLine = remember(revision) { speech.signatureSameLine }
     val fastEnglish = remember(revision) { speech.fastEnglish }
+    val speechModel = remember(revision) { speech.speechModel }
+    val lastDictation = remember(revision) { speech.lastDictation }
     val pickModel = remember(revision) { speech.pickModel }
     // Labs › Pick the English model for this phone chose faster English dictation, and nobody turned it off since.
     val chosenForPhone = remember(revision) { pickModel && !speech.fastEnglishOffByHand && ModelChoiceStore(context).state.decided }
@@ -430,8 +434,15 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                             WordsRows(speech, words, revision, customVocabulary, { open(Page.Replacements) }, { open(Page.WordsFile) })
                         }
                         Card {
+                            Entry(stringResource(R.string.settings_speech_model), value = speechModelLabel(speechModel),
+                                action = { open(Page.SpeechModel) })
+                            if (speechModel == SpeechModelChoice.TinyAsr) {
+                                Rule(); Entry(stringResource(R.string.tiny_asr_models),
+                                    stringResource(R.string.tiny_asr_models_detail), action = { open(Page.TinyAsrModels) })
+                            }
+                            Rule()
                             val action = modelAction(model)
-                            Entry(stringResource(R.string.model_title), modelStatus(model), action?.let { stringResource(it) } ?: "",
+                            Entry(stringResource(R.string.model_download_title), modelStatus(model), action?.let { stringResource(it) } ?: "",
                                 if (action != null) download else null)
                             // Not while Automatic chooses among several languages: those dictations all use today's model.
                             // Chosen for this phone (Labs › Pick the English model for this phone), the line says what is
@@ -445,6 +456,11 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                                 ModelStore.State.Available -> null
                             } else if (english == ModelStore.State.Ready) stringResource(R.string.fast_english_in_use) else null
                             if (line != null) { Rule(); Entry(line, action = { open(Page.Labs) }, titleLines = 3) }
+                            lastDictation?.let { last ->
+                                Rule()
+                                Label(lastDictationText(last), size = 13, muted = true, lines = 2,
+                                    mod = Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
+                            }
                         }
                     }
                     Page.Keyboard -> {
@@ -896,6 +912,23 @@ internal fun HexSettings(setup: Setup, speech: SpeechPreferences, typing: Typing
                             Entry(stringResource(it.label), value = if (it == style) "✓" else "", action = { speech.style = it; open(Page.Dictation) })
                         }
                     }
+                    Page.SpeechModel -> {
+                        Card {
+                            SpeechModelChoice.entries.forEachIndexed { index, choice ->
+                                if (index != 0) Rule()
+                                Entry(speechModelLabel(choice), speechModelDetail(choice), if (choice == speechModel) "✓" else "",
+                                    { speech.speechModel = choice }, titleLines = 1, noteLines = 3)
+                            }
+                        }
+                        if (speechModel == SpeechModelChoice.TinyAsr) {
+                            Spacer(Modifier.height(8.dp))
+                            Card {
+                                Entry(stringResource(R.string.tiny_asr_models), stringResource(R.string.tiny_asr_models_detail),
+                                    action = { open(Page.TinyAsrModels) })
+                            }
+                        }
+                    }
+                    Page.TinyAsrModels -> TinyAsrModelsPage()
                     Page.Language, Page.Layout -> Card {
                         val layout = page == Page.Layout
                         // Layouts and dictation languages are separate lists that happen to match today.
