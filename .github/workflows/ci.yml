@@ -422,7 +422,7 @@ jobs:
           "$CC" "${FLAGS[@]}" libs/hex_host/tinyasr_gz.c libs/hex_host/tinyasr_shim.c \
             libs/hex_host/windows/tests/test_tinyasr_link_win.c \
             -Llibs/hex_host/vendor/tinyasr/lib -ltinyasr \
-            -lws2_32 -luserenv -lntdll -lbcrypt -ladvapi32 \
+            -lws2_32 -luserenv -lntdll -lbcrypt -ladvapi32 -lsynchronization \
             -o .build/tinyasr-smoke/test_tinyasr_link_win.exe
           .build/tinyasr-smoke/test_tinyasr_link_win.exe
 
