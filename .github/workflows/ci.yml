@@ -318,7 +318,7 @@ jobs:
 
   windows:
     runs-on: windows-2025
-    timeout-minutes: 30
+    timeout-minutes: 50
     permissions:
       contents: read
     defaults:
@@ -407,6 +407,24 @@ jobs:
           rustc --version
           cargo --version
           bash scripts/build-tinyasr.sh --install
+          ls -lh libs/hex_host/vendor/tinyasr/lib/tinyasr.lib
+
+      - name: Fast TinyASR Windows unit and real-lib link smoke test
+        run: |
+          set -euo pipefail
+          mkdir -p .build/tinyasr-smoke
+          CC="${BLOOD_CC:-clang.exe}"
+          FLAGS=(-std=c11 -O1 -g -fuse-ld=lld -DWIN32_LEAN_AND_MEAN -DNOMINMAX -Wall -Wextra -Werror -Ilibs/hex_host -Ilibs/hex_host/vendor/tinyasr/include)
+          "$CC" "${FLAGS[@]}" libs/hex_host/tinyasr_gz.c libs/hex_host/tinyasr_shim.c \
+            libs/hex_host/windows/tests/test_tinyasr_shim_win.c \
+            -o .build/tinyasr-smoke/test_tinyasr_shim_win.exe
+          .build/tinyasr-smoke/test_tinyasr_shim_win.exe
+          "$CC" "${FLAGS[@]}" libs/hex_host/tinyasr_gz.c libs/hex_host/tinyasr_shim.c \
+            libs/hex_host/windows/tests/test_tinyasr_link_win.c \
+            -Llibs/hex_host/vendor/tinyasr/lib -ltinyasr \
+            -lws2_32 -luserenv -lntdll -lbcrypt -ladvapi32 \
+            -o .build/tinyasr-smoke/test_tinyasr_link_win.exe
+          .build/tinyasr-smoke/test_tinyasr_link_win.exe
 
       - name: Run workspace tests, lint, and Windows host suites
         run: |
@@ -454,7 +472,7 @@ jobs:
           $exe = Join-Path $pkg 'blood-hex.exe'
           $com = Join-Path $pkg 'blood-hex.com'
           $dsp = Join-Path $pkg 'hex_dsp.dll'
-          foreach ($f in @($exe, $com, $dsp)) {
+          foreach ($f in @($exe, $com, $dsp, (Join-Path $pkg 'resources\tinyasr\silero_vad.onnx'), (Join-Path $pkg 'resources\tinyasr\tinypar.tpar'))) {
             if (-not (Test-Path -LiteralPath $f -PathType Leaf)) { throw "Missing packaged file: $f" }
           }
 

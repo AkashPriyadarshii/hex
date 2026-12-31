@@ -235,6 +235,7 @@ Package {
         windows: Link {
             c_sources: [
                 "asr_shim.c",
+                "tinyasr_gz.c",
                 "tinyasr_shim.c",
                 "windows/runtime_win.c",
                 "windows/runtime_shell_win.c",

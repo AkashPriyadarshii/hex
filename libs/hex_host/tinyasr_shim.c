@@ -15,18 +15,13 @@
 #define WIN32_LEAN_AND_MEAN
 #endif
 #include <windows.h>
-#include <io.h>
-#define tz_unlink _unlink
+#include "tinyasr_gz.h"
+#define tz_unlink(p) DeleteFileA(p)
 #else
 #include <sys/stat.h>
 #include <unistd.h>
-#define tz_unlink unlink
-#endif
-#if !defined(_WIN32) || defined(HEX_TINYASR_HAVE_ZLIB)
 #include <zlib.h>
-#define TZ_HAVE_ZLIB 1
-#else
-#define TZ_HAVE_ZLIB 0
+#define tz_unlink unlink
 #endif
 
 #define TZ_ERR_CAP 512u
@@ -100,17 +95,8 @@ static void push_word(HexTinyAsr *h, const char *text, size_t len, float start, 
     h->words[h->n_words++] = (TzWord){ copy, len, start, end, join };
 }
 
-static void json_err(char *err, size_t cap, const char *msg) {
-    if (!err || cap == 0) return;
-    snprintf(err, cap, "%s", msg ? msg : "");
-}
-
-static void json_skip_ws(const char **pp) {
-    const char *p = *pp;
-    while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n') p++;
-    *pp = p;
-}
-
+static void json_err(char *err, size_t cap, const char *msg) { if (err && cap) snprintf(err, cap, "%s", msg ? msg : ""); }
+static void json_skip_ws(const char **pp) { const char *p = *pp; while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n') p++; *pp = p; }
 static int hex_val(char c) {
     if (c >= '0' && c <= '9') return c - '0';
     if (c >= 'a' && c <= 'f') return c - 'a' + 10;
@@ -120,18 +106,11 @@ static int hex_val(char c) {
 
 static void append_utf8(SBuf *b, unsigned cp) {
     if (cp == 0 || cp > 0x10FFFFu) return;
-    char out[4];
-    size_t n = 0;
+    char out[4]; size_t n = 0;
     if (cp <= 0x7Fu) { out[0] = (char)cp; n = 1; }
-    else if (cp <= 0x7FFu) {
-        out[0] = (char)(0xC0u | (cp >> 6)); out[1] = (char)(0x80u | (cp & 0x3Fu)); n = 2;
-    } else if (cp <= 0xFFFFu) {
-        out[0] = (char)(0xE0u | (cp >> 12)); out[1] = (char)(0x80u | ((cp >> 6) & 0x3Fu));
-        out[2] = (char)(0x80u | (cp & 0x3Fu)); n = 3;
-    } else {
-        out[0] = (char)(0xF0u | (cp >> 18)); out[1] = (char)(0x80u | ((cp >> 12) & 0x3Fu));
-        out[2] = (char)(0x80u | ((cp >> 6) & 0x3Fu)); out[3] = (char)(0x80u | (cp & 0x3Fu)); n = 4;
-    }
+    else if (cp <= 0x7FFu) { out[0] = (char)(0xC0u | (cp >> 6)); out[1] = (char)(0x80u | (cp & 0x3Fu)); n = 2; }
+    else if (cp <= 0xFFFFu) { out[0] = (char)(0xE0u | (cp >> 12)); out[1] = (char)(0x80u | ((cp >> 6) & 0x3Fu)); out[2] = (char)(0x80u | (cp & 0x3Fu)); n = 3; }
+    else { out[0] = (char)(0xF0u | (cp >> 18)); out[1] = (char)(0x80u | ((cp >> 12) & 0x3Fu)); out[2] = (char)(0x80u | ((cp >> 6) & 0x3Fu)); out[3] = (char)(0x80u | (cp & 0x3Fu)); n = 4; }
     sb_append_n(b, out, n);
 }
 
@@ -266,19 +245,11 @@ static int parse_words(const char **pp, SBuf *sink, int *first_join, HexTinyAsr 
 }
 
 static int json_get_type(const char **pp, char *out, size_t cap) {
-    const char *p = *pp;
-    json_skip_ws(&p);
-    if (*p != '"') {
-        json_skip_value(&p);
-        *pp = p;
-        return 0;
-    }
-    SBuf t = {0};
-    int ok = json_string(&p, &t);
+    const char *p = *pp; json_skip_ws(&p);
+    if (*p != '"') { json_skip_value(&p); *pp = p; return 0; }
+    SBuf t = {0}; int ok = json_string(&p, &t);
     if (ok && t.p) snprintf(out, cap, "%s", t.p);
-    sb_free(&t);
-    *pp = p;
-    return ok;
+    sb_free(&t); *pp = p; return ok;
 }
 
 // Applies TinyASR session events JSON regardless of object key ordering.
@@ -351,20 +322,14 @@ static int apply_events(HexTinyAsr *h, const char *json, int *out_changed) {
 static void compose_display(HexTinyAsr *h) {
     sb_clear(&h->last_text);
     if (h->committed.p) sb_append_n(&h->last_text, h->committed.p, h->committed.n);
-    if (h->partial.p && h->partial.n > 0) {
-        sb_append_join(&h->last_text, &h->partial, h->partial_join);
-    }
+    if (h->partial.p && h->partial.n > 0) sb_append_join(&h->last_text, &h->partial, h->partial_join);
 }
-
 static int ends_ci(const char *s, const char *suffix) {
     size_t n = strlen(s), m = strlen(suffix);
     if (n < m) return 0;
-    for (size_t i = 0; i < m; i++) {
-        if (tolower((unsigned char)s[n - m + i]) != tolower((unsigned char)suffix[i])) return 0;
-    }
+    for (size_t i = 0; i < m; i++) if (tolower((unsigned char)s[n - m + i]) != tolower((unsigned char)suffix[i])) return 0;
     return 1;
 }
-
 static int str_contains_ci(const char *s, const char *needle) {
     if (!s || !needle || !needle[0]) return 0;
     size_t m = strlen(needle);
@@ -375,11 +340,7 @@ static int str_contains_ci(const char *s, const char *needle) {
     }
     return 0;
 }
-
-int hex_tinyasr_path_supported(const char *path) {
-    if (!path || !path[0]) return 0;
-    return ends_ci(path, ".tzf.gz") || ends_ci(path, ".tzf");
-}
+int hex_tinyasr_path_supported(const char *path) { return path && path[0] && (ends_ci(path, ".tzf.gz") || ends_ci(path, ".tzf")); }
 
 static int file_exists(const char *path) {
     if (!path || !path[0]) return 0;
@@ -433,10 +394,29 @@ static int find_resource(const char *name, char *out, size_t cap) {
 }
 
 static int decompress_gz(const char *src, char *out, size_t cap, char *err, size_t err_cap) {
-#if !TZ_HAVE_ZLIB
-    (void)src; (void)out; (void)cap;
-    snprintf(err, err_cap, "gzip TinyASR models require zlib on this build; use uncompressed .tzf");
-    return 0;
+#ifdef _WIN32
+    char tmp_dir[MAX_PATH];
+    DWORD dlen = GetTempPathA((DWORD)sizeof(tmp_dir), tmp_dir);
+    if (dlen == 0 || dlen >= sizeof(tmp_dir)) {
+        snprintf(err, err_cap, "cannot resolve Windows temp directory");
+        return 0;
+    }
+    char tmpl[MAX_PATH];
+    if (GetTempFileNameA(tmp_dir, "htz", 0, tmpl) == 0) {
+        snprintf(err, err_cap, "cannot create TinyASR temp file");
+        return 0;
+    }
+    if (!hex_tinyasr_gunzip_file(src, tmpl, TZ_MAX_UNPACKED, err, err_cap)) {
+        tz_unlink(tmpl);
+        return 0;
+    }
+    int on = snprintf(out, cap, "%s", tmpl);
+    if (on <= 0 || (size_t)on >= cap) {
+        tz_unlink(tmpl);
+        snprintf(err, err_cap, "TinyASR temp path too long");
+        return 0;
+    }
+    return 1;
 #else
     const char *tmp_dir = getenv("TMPDIR");
     if (!tmp_dir || !tmp_dir[0] || tmp_dir[0] != '/') tmp_dir = "/tmp";
@@ -556,6 +536,10 @@ HexTinyAsr *hex_tinyasr_load(const char *path, uint64_t n_threads, uint64_t *out
     if (!find_resource("silero_vad.onnx", vad_path, sizeof(vad_path))) {
         snprintf(vad_path, sizeof(vad_path), "%s", path);
         char *slash = strrchr(vad_path, '/');
+#ifdef _WIN32
+        char *bslash = strrchr(vad_path, '\\');
+        if (bslash && (!slash || bslash > slash)) slash = bslash;
+#endif
         if (slash) {
             *slash = '\0';
             size_t n = strlen(vad_path);

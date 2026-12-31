@@ -48,7 +48,9 @@ if hex_is_windows; then
     # set, including for pure-Blood test binaries (hex_dsp, hex_asr, hex_net) that omit hex_host.
     export _LINK_="/DELAYLOAD:vulkan-1.dll delayimp.lib"
     export MSYS2_ENV_CONV_EXCL="${MSYS2_ENV_CONV_EXCL:+$MSYS2_ENV_CONV_EXCL;}_LINK_"
+    echo "test.sh: [$(date -u +%H:%M:%S)] running blood test (${#TEST_FILES[@]} files)..."
     "$BLOOD" test "${TEST_FILES[@]}"
+    echo "test.sh: [$(date -u +%H:%M:%S)] blood test finished."
   )
 elif [ "$(uname -s)" = Linux ]; then
   (
@@ -240,11 +242,17 @@ elif hex_is_windows; then
     -o "$WIN_TEST_DIR/test_rec_editor_win.exe"
   "$WIN_TEST_DIR/test_rec_editor_win.exe"
 
+  "$CC" "${WIN_CFLAGS[@]}" -Ilibs/hex_host -Ilibs/hex_host/vendor/tinyasr/include \
+    libs/hex_host/tinyasr_gz.c libs/hex_host/tinyasr_shim.c \
+    "$WIN_HOST/tests/test_tinyasr_shim_win.c" \
+    -o "$WIN_TEST_DIR/test_tinyasr_shim_win.exe"
+  "$WIN_TEST_DIR/test_tinyasr_shim_win.exe"
+
   rm -rf "$WIN_TEST_DIR/cap-scratch" "$WIN_TEST_DIR/uia-scratch"
   if [ "${#WIN_FAILED[@]}" -gt 0 ]; then
     echo "test.sh: Windows C11 host test suite(s) failed: ${WIN_FAILED[*]}" >&2
     exit 1
   fi
-  echo "test.sh: all 13 Windows C11 host test suites passed."
+  echo "test.sh: all 14 Windows C11 host test suites passed."
 fi
 

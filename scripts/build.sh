@@ -536,6 +536,9 @@ if hex_is_windows; then
   if [ -d "$ROOT/resources/sounds" ]; then
     cp -R "$ROOT/resources/sounds" "$STAGE_DIR/resources/sounds"
   fi
+  if [ -d "$ROOT/resources/tinyasr" ]; then
+    cp -R "$ROOT/resources/tinyasr" "$STAGE_DIR/resources/tinyasr"
+  fi
   cp -f "$ROOT/resources/windows/"*.ico "$STAGE_DIR/resources/windows/"
   cp -f "$ROOT/pkg/ui/win/shaders.hlsl" "$STAGE_DIR/resources/shaders/shaders.hlsl"
   cp -f "$ROOT/shaders/hex_hud.hlsl" "$ROOT/shaders/keycap.hlsl" "$ROOT/shaders/app_icon.hlsl" "$STAGE_DIR/resources/shaders/"
