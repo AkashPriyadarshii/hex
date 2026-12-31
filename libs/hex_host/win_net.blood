@@ -148,13 +148,20 @@ priv fn win_dl_is_safe_leaf(name: str) -> bool {
 }
 
 priv fn win_dl_is_hex64(s: str) -> bool { s.len() == 64 && std.enc.is_lower_hex(s) }
-priv fn win_dl_ends_with_bin_ci(name: str) -> bool {
-    if name.len() < 4 || !name.is_char_boundary(name.len() - 4) { return false }
-    std.text.eq_ignore_ascii_case(name[(name.len() - 4)..name.len()], ".bin")
+priv fn win_dl_ends_with_ci(name: str, suffix: str) -> bool {
+    if name.len() < suffix.len() || !name.is_char_boundary(name.len() - suffix.len()) { return false }
+    std.text.eq_ignore_ascii_case(name[(name.len() - suffix.len())..name.len()], suffix)
 }
+priv fn win_dl_ends_with_bin_ci(name: str) -> bool { win_dl_ends_with_ci(name, ".bin") }
+priv fn win_dl_ends_with_tzf_gz_ci(name: str) -> bool { win_dl_ends_with_ci(name, ".tzf.gz") }
+priv fn win_dl_ends_with_tzf_ci(name: str) -> bool { win_dl_ends_with_ci(name, ".tzf") }
 priv fn win_dl_has_gguf_magic(b: [u8]) -> bool { b.len() >= 4 && b[0] == 'G' && b[1] == 'G' && b[2] == 'U' && b[3] == 'F' }
 priv fn win_dl_has_model_magic(b: [u8], name: str) -> bool {
-    if win_dl_ends_with_bin_ci(name) {
+    if win_dl_ends_with_tzf_gz_ci(name) {
+        b.len() >= 2 && b[0] == 0x1Fu8 && b[1] == 0x8Bu8
+    } else if win_dl_ends_with_tzf_ci(name) {
+        b.len() >= 3 && b[0] == 'T' && b[1] == 'Z' && b[2] == 'F'
+    } else if win_dl_ends_with_bin_ci(name) {
         b.len() >= 4 && b[0] == 'l' && b[1] == 'm' && b[2] == 'g' && b[3] == 'g'
     } else {
         win_dl_has_gguf_magic(b)
@@ -476,7 +483,15 @@ priv fn win_dl_verify_fd(fd: std.os.Fd, expected: u64, sha_hex: str, gen: u64, n
         let .Ok(n) = try std.sys.Fs.read_at(fd, seen, WIN_DL_SHA_CHUNK, mut buf) else { return .Fail { reason: "Read error while verifying" } }
         if n == 0 { break }
         if seen == 0 && !win_dl_has_model_magic(buf.view_of(), name) {
-            let reason = if win_dl_ends_with_bin_ci(name) { "Downloaded file is not a valid GGML model" } else { "Downloaded file is not a valid GGUF model" }
+            let reason = if win_dl_ends_with_tzf_gz_ci(name) {
+                "Downloaded file is not a valid gzip TinyASR model"
+            } else if win_dl_ends_with_tzf_ci(name) {
+                "Downloaded file is not a valid TinyASR model"
+            } else if win_dl_ends_with_bin_ci(name) {
+                "Downloaded file is not a valid GGML model"
+            } else {
+                "Downloaded file is not a valid GGUF model"
+            }
             return .Fail { reason }
         }
         hasher.update(buf.view_of())
@@ -623,7 +638,7 @@ pub fn win_download_start(
     job_id: u64, slot: u64, kind: u64, url: [u8], models_dir: [u8],
     filename: [u8], expected_bytes: u64, sha256_hex: [u8], user_agent: [u8],
 ) -> u64 {
-    if job_id == 0 || kind > 1 || sha256_hex.len() != 64 { return 0 }
+    if job_id == 0 || kind > 2 || sha256_hex.len() != 64 { return 0 }
     let .Some(url_s) = win_dl_decode_str(url, 2048) else { return 0 }
     let .Some(dir_s) = win_dl_decode_str(models_dir, 4096) else { return 0 }
     let .Some(name_s) = win_dl_decode_str(filename, 200) else { return 0 }

@@ -15,7 +15,7 @@ defaults:
 env:
   BLOOD_TOOLCHAIN: local
   SOURCE_DATE_EPOCH: "1700000000"
-  RELEASE_TAG: v0.1.0-tinyasr-win.1
+  RELEASE_TAG: v0.1.0-tinyasr-win.2
 
 jobs:
   pack-windows:
@@ -142,6 +142,6 @@ jobs:
           if ($exists) {
             gh release upload $env:RELEASE_TAG $zip $sums -R $env:GITHUB_REPOSITORY --clobber
           } else {
-            gh release create $env:RELEASE_TAG $zip $sums -R $env:GITHUB_REPOSITORY --prerelease --title "Blood Hex Windows x64 v0.1.0-tinyasr-win.1 (TinyASR)" --notes-file $notesFile
+            gh release create $env:RELEASE_TAG $zip $sums -R $env:GITHUB_REPOSITORY --prerelease --title "Blood Hex Windows x64 v0.1.0-tinyasr-win.2 (TinyASR)" --notes-file $notesFile
           }
           if ($LASTEXITCODE -ne 0) { throw "gh release publish failed" }
