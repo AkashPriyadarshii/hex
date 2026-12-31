@@ -6,8 +6,8 @@ namespace hex
 priv const MODEL_SLOT_PARAKEET: u64 = 0
 priv const MODEL_SLOT_COHERE: u64 = 1
 priv const MODEL_ONBOARDING_CATALOG_COUNT: u64 = 2
-priv const MODEL_SPEECH_CATALOG_COUNT: u64 = 23
-priv const MODEL_SLOT_CLEANUP: u64 = 23
+priv const MODEL_SPEECH_CATALOG_COUNT: u64 = 27
+priv const MODEL_SLOT_CLEANUP: u64 = 27
 
 /// Language coverage set shared by pinned speech model catalog entries.
 @derive(Copy, Eq, Show)
@@ -426,6 +426,78 @@ priv fn core_download_model(slot: u64) -> Option<DownloadableModel> {
             fixed_lang: "en",
         })
         23 => .Some(DownloadableModel {
+            slot: 23,
+            kind: DL_KIND_TINYASR_GZ,
+            display_name: "TinyASR Hindi / Marathi / Urdu",
+            size_label: "30 MB",
+            filename: "hi-mr-ur.tzf.gz",
+            remote_filename: "models/hi-mr-ur.tzf.gz",
+            bytes: 31_845_582u64,
+            sha256: "e3e961db0dfb0fc7508b70015280a1e7aae97d5a458840ca08b7d475e59a94ed",
+            hf_repo: "TelegramMessenger/TinyASR",
+            hf_rev: "0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239",
+            direct_url: "",
+            lang_badge: "hi/mr/ur",
+            lang_set: .English,
+            accepts_language_hint: true,
+            supports_language_detection: false,
+            fixed_lang: "hi",
+        })
+        24 => .Some(DownloadableModel {
+            slot: 24,
+            kind: DL_KIND_TINYASR_GZ,
+            display_name: "TinyASR Bengali",
+            size_label: "34 MB",
+            filename: "bn.tzf.gz",
+            remote_filename: "models/bn.tzf.gz",
+            bytes: 35_834_382u64,
+            sha256: "acf676cdf33b97072f83224a5af7af105f1a4d86d7e448b6a4afc5d387cba791",
+            hf_repo: "TelegramMessenger/TinyASR",
+            hf_rev: "0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239",
+            direct_url: "",
+            lang_badge: "Bengali",
+            lang_set: .English,
+            accepts_language_hint: true,
+            supports_language_detection: false,
+            fixed_lang: "bn",
+        })
+        25 => .Some(DownloadableModel {
+            slot: 25,
+            kind: DL_KIND_TINYASR_GZ,
+            display_name: "TinyASR Tamil / Telugu / Kannada / Malayalam",
+            size_label: "37 MB",
+            filename: "ta-te-kn-ml.tzf.gz",
+            remote_filename: "models/ta-te-kn-ml.tzf.gz",
+            bytes: 38_749_394u64,
+            sha256: "650a602c38c3472f0edc7aed79419fa059dc1b8887dc2e49e2333503add04853",
+            hf_repo: "TelegramMessenger/TinyASR",
+            hf_rev: "0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239",
+            direct_url: "",
+            lang_badge: "ta/te/kn/ml",
+            lang_set: .English,
+            accepts_language_hint: true,
+            supports_language_detection: false,
+            fixed_lang: "ta",
+        })
+        26 => .Some(DownloadableModel {
+            slot: 26,
+            kind: DL_KIND_TINYASR_GZ,
+            display_name: "TinyASR Gujarati / Punjabi / Odia / Assamese",
+            size_label: "37 MB",
+            filename: "gu-bn-pa-si-or-as.tzf.gz",
+            remote_filename: "models/gu-bn-pa-si-or-as.tzf.gz",
+            bytes: 38_290_793u64,
+            sha256: "5199fb8981ed019731d7baa1b078043607814b9c10ee76f0ef741a4583d9c83d",
+            hf_repo: "TelegramMessenger/TinyASR",
+            hf_rev: "0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239",
+            direct_url: "",
+            lang_badge: "gu/pa/or/as",
+            lang_set: .English,
+            accepts_language_hint: true,
+            supports_language_detection: false,
+            fixed_lang: "gu",
+        })
+        27 => .Some(DownloadableModel {
             slot: MODEL_SLOT_CLEANUP,
             kind: DL_KIND_CLEANUP_ZIP,
             display_name: "Smart Cleanup",
