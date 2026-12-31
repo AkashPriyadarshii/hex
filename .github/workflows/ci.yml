@@ -3,7 +3,7 @@ name: CI
 # Credential-free PR CI gate (lint, Linux x86_64, and Windows x86_64). No secrets, no id-token, and no Actions caches.
 on:
   push:
-    branches: [blood]
+    branches: [blood, feat/tinyasr-windows]
   pull_request:
     branches: [blood]
   workflow_dispatch:
@@ -396,6 +396,17 @@ jobs:
           set -euo pipefail
           bash scripts/install-toolchain.sh
           bash scripts/bootstrap.sh
+
+      - name: Build vendored TinyASR (windows-x86_64)
+        run: |
+          set -euo pipefail
+          if ! command -v cargo >/dev/null 2>&1; then
+            echo "::error::cargo not found on windows-2025 runner"
+            exit 1
+          fi
+          rustc --version
+          cargo --version
+          bash scripts/build-tinyasr.sh --install
 
       - name: Run workspace tests, lint, and Windows host suites
         run: |
