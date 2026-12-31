@@ -1,0 +1,147 @@
+name: Pack Windows TinyASR Release
+
+on:
+  push:
+    branches: [release/win-tinyasr-pack]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  BLOOD_TOOLCHAIN: local
+  SOURCE_DATE_EPOCH: "1700000000"
+  RELEASE_TAG: v0.1.0-tinyasr-win.1
+
+jobs:
+  pack-windows:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - name: Configure Git line endings
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Locate LLVM Clang
+        run: |
+          set -euo pipefail
+          pf="$(cygpath -u "$(printenv 'ProgramFiles' 2>/dev/null || printf 'C:/Program Files')")"
+          pf86="$(cygpath -u "$(printenv 'ProgramFiles(x86)' 2>/dev/null || printf 'C:/Program Files (x86)')")"
+          candidates=("$pf/LLVM/bin")
+          vswhere="$pf86/Microsoft Visual Studio/Installer/vswhere.exe"
+          if [[ -x "$vswhere" ]]; then
+            vs_dir="$("$vswhere" -latest -products '*' -property installationPath 2>/dev/null | tr -d '\r' || true)"
+            if [[ -n "$vs_dir" ]]; then
+              candidates+=("$(cygpath -u "$vs_dir")/VC/Tools/Llvm/x64/bin")
+            fi
+          fi
+          for base in "$pf" "$pf86"; do
+            for cand in "$base"/Microsoft\ Visual\ Studio/*/*/VC/Tools/Llvm/x64/bin; do
+              [[ -d "$cand" ]] && candidates+=("$cand")
+            done
+          done
+          llvm_bin=""
+          for dir in "${candidates[@]}"; do
+            if [[ -x "$dir/clang.exe" && -x "$dir/lld-link.exe" ]]; then
+              llvm_bin="$dir"
+              break
+            fi
+          done
+          if [[ -z "$llvm_bin" ]]; then
+            echo "::error::Could not find LLVM clang.exe and lld-link.exe."
+            exit 1
+          fi
+          cache_dir="$(cygpath -u "$RUNNER_TEMP")/blood-cache"
+          mkdir -p "$cache_dir"
+          printf '%s\n' "$(cygpath -w "$llvm_bin")" >> "$GITHUB_PATH"
+          printf 'BLOOD_CC=%s\n' "$(cygpath -w "$llvm_bin/clang.exe")" >> "$GITHUB_ENV"
+          printf 'BLOOD_CACHE_DIR=%s\n' "$(cygpath -w "$cache_dir")" >> "$GITHUB_ENV"
+
+      - name: Install pinned Blood toolchain and transcribe.cpp
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          bash scripts/install-toolchain.sh
+          bash scripts/bootstrap.sh
+
+      - name: Build vendored TinyASR (windows-x86_64)
+        run: |
+          set -euo pipefail
+          bash scripts/build-tinyasr.sh --install
+          ls -lh libs/hex_host/vendor/tinyasr/lib/tinyasr.lib
+
+      - name: Build unsigned release bundle
+        run: |
+          set -euo pipefail
+          out_dir="$(cygpath -u "$RUNNER_TEMP")/release-out"
+          mkdir -p "$out_dir"
+          zip_out="$out_dir/blood-hex-windows-x86_64-tinyasr.zip"
+          bash scripts/build.sh --release --unsigned --fast --zip "$zip_out"
+          test -s "$zip_out"
+          (cd "$out_dir" && sha256sum "blood-hex-windows-x86_64-tinyasr.zip" > SHA256SUMS.txt)
+          cat "$out_dir/SHA256SUMS.txt"
+
+      - name: Verify zip layout and TinyASR resources
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zip = Join-Path $env:RUNNER_TEMP 'release-out\blood-hex-windows-x86_64-tinyasr.zip'
+          $unpack = Join-Path $env:RUNNER_TEMP 'verify-pkg'
+          if (Test-Path -LiteralPath $unpack) { Remove-Item -Recurse -Force -LiteralPath $unpack }
+          New-Item -ItemType Directory -Force -Path $unpack | Out-Null
+          & "$env:SystemRoot\System32\tar.exe" -xf $zip -C $unpack
+          if ($LASTEXITCODE -ne 0) { throw "Failed to extract $zip" }
+          $pkg = Join-Path $unpack 'blood-hex-windows-x86_64'
+          foreach ($rel in @('blood-hex.exe','blood-hex.com','hex_dsp.dll','resources\tinyasr\silero_vad.onnx','resources\tinyasr\tinypar.tpar')) {
+            $p = Join-Path $pkg $rel
+            if (-not (Test-Path -LiteralPath $p)) { throw "Missing $rel in zip" }
+          }
+          & (Join-Path $pkg 'blood-hex.com') --version
+          if ($LASTEXITCODE -ne 0) { throw "blood-hex.com --version failed" }
+          Write-Host "Verified zip layout and resources."
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: blood-hex-windows-x86_64-tinyasr
+          path: |
+            ${{ runner.temp }}/release-out/blood-hex-windows-x86_64-tinyasr.zip
+            ${{ runner.temp }}/release-out/SHA256SUMS.txt
+          retention-days: 30
+
+      - name: Publish prerelease on fork
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $outDir = Join-Path $env:RUNNER_TEMP 'release-out'
+          $zip = Join-Path $outDir 'blood-hex-windows-x86_64-tinyasr.zip'
+          $sums = Join-Path $outDir 'SHA256SUMS.txt'
+          $notes = @"
+          Unsigned Windows x64 portable build of Blood Hex with built-in TinyASR (built from ``feat/tinyasr-windows`` @ ``cc38e29``).
+
+          - **Source CI (all green):** https://github.com/AkashPriyadarshii/hex/actions/runs/53001160809
+          - **Upstream issue:** https://github.com/anomalyco/hex/issues/4832
+          - **Includes:** ``blood-hex.exe``, ``blood-hex.com``, ``hex_dsp.dll``, ``resources/tinyasr/{silero_vad.onnx,tinypar.tpar}``, zero-dep RFC 1952/1951 gunzip (no ``zlib1.dll`` needed), pinned ``en-ru-uk.tzf.gz`` slot 22 in model picker.
+          - **Note:** Unsigned build (Windows SmartScreen may prompt on first launch). Real end-to-end audio dictation with downloaded ``en-ru-uk.tzf.gz`` is not verified yet in CI.
+          "@
+          $notesFile = Join-Path $outDir 'release-notes.md'
+          Set-Content -LiteralPath $notesFile -Value $notes -Encoding utf8
+          $exists = $false
+          gh release view $env:RELEASE_TAG -R $env:GITHUB_REPOSITORY *> $null
+          if ($LASTEXITCODE -eq 0) { $exists = $true }
+          if ($exists) {
+            gh release upload $env:RELEASE_TAG $zip $sums -R $env:GITHUB_REPOSITORY --clobber
+          } else {
+            gh release create $env:RELEASE_TAG $zip $sums -R $env:GITHUB_REPOSITORY --prerelease --title "Blood Hex Windows x64 v0.1.0-tinyasr-win.1 (TinyASR)" --notes-file $notesFile
+          }
+          if ($LASTEXITCODE -ne 0) { throw "gh release publish failed" }
