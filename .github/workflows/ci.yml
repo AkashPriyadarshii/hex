@@ -414,7 +414,7 @@ jobs:
           set -euo pipefail
           mkdir -p .build/tinyasr-smoke
           CC="${BLOOD_CC:-clang.exe}"
-          FLAGS=(-std=c11 -O1 -g -fuse-ld=lld -DWIN32_LEAN_AND_MEAN -DNOMINMAX -Wall -Wextra -Werror -Ilibs/hex_host -Ilibs/hex_host/vendor/tinyasr/include)
+          FLAGS=(-std=c11 -O1 -g -fuse-ld=lld -DWIN32_LEAN_AND_MEAN -DNOMINMAX -D_CRT_SECURE_NO_WARNINGS -Wall -Wextra -Werror -Ilibs/hex_host -Ilibs/hex_host/vendor/tinyasr/include)
           "$CC" "${FLAGS[@]}" libs/hex_host/tinyasr_gz.c libs/hex_host/tinyasr_shim.c \
             libs/hex_host/windows/tests/test_tinyasr_shim_win.c \
             -o .build/tinyasr-smoke/test_tinyasr_shim_win.exe

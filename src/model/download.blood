@@ -538,9 +538,9 @@ priv fn cleanup_model_download_supported() -> bool {
     std.os.macos()
 }
 
-/// TinyASR INT4 (`.tzf.gz`) is compiled and linked on Linux and Windows.
+/// TinyASR INT4 (`.tzf.gz`) is compiled and linked on Windows on this branch.
 priv fn tinyasr_model_supported() -> bool {
-    std.os.linux() || std.os.windows()
+    std.os.windows()
 }
 
 priv fn core_speech_slot_supported(slot: u64) -> bool {
